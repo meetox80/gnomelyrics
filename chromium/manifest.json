@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "GNOME Lyrics",
+  "version": "1.0.0",
+  "description": "Sends synced Spotify lyrics to the GNOME top bar.",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://open.spotify.com/*"],
+      "js": ["relay.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://open.spotify.com/*"],
+      "js": ["player.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

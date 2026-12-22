@@ -1,0 +1,7 @@
+{
+  "uuid": "gnomelyrics@meetox80",
+  "name": "GNOME Lyrics",
+  "description": "Synced Spotify lyrics in the top bar.",
+  "shell-version": ["50", "51"],
+  "version-name": "1.0.0"
+}

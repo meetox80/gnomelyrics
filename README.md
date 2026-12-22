@@ -4,6 +4,8 @@ The song playing in the Spotify web player, with its cover and synced lyrics, on
 
 Made for my own setup/ the Spotify web app running in ungoogled-chromium widevine
 
+![The pill in the GNOME top bar showing cover, song and lyric line](docs/preview.png)
+
 ## Install
 
 1. `./install.sh`, then log out and back in.

@@ -2,6 +2,8 @@
 
 The song playing in the Spotify web player, with its cover and synced lyrics, on the left side of the GNOME top bar.
 
+Made for my own setup: the Spotify web app running in ungoogled-chromium with Widevine, on GNOME.
+
 ## Install
 
 1. `./install.sh`, then log out and back in.

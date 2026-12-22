@@ -11,6 +11,9 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
 const PORT = 47113;
 const STALE_SECONDS = 90;
+const FADE_OUT = 120;
+const FADE_IN = 240;
+const SHIFT = 8;
 const COVER_URL = 'https://i.scdn.co/image/';
 
 Gio._promisify(Soup.Session.prototype, 'send_and_read_async');
@@ -24,20 +27,24 @@ export default class GnomeLyricsExtension extends Extension {
         this._track = this._createLabel('gnomelyrics-track');
         this._line = this._createLabel('gnomelyrics-line');
 
-        const pill = new St.BoxLayout({
+        this._pill = new St.BoxLayout({
             style_class: 'gnomelyrics-pill',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        pill.add_child(this._cover);
-        pill.add_child(this._track);
-        pill.add_child(this._line);
+        this._pill.add_child(this._cover);
+        this._pill.add_child(this._track);
+        this._pill.add_child(this._line);
 
         this._button = new PanelMenu.Button(0.0, this.metadata.name, true);
         this._button.set({reactive: false, can_focus: false, track_hover: false});
-        this._button.add_child(pill);
+        this._button.add_child(this._pill);
         Main.panel.addToStatusArea(this.uuid, this._button, Main.panel._leftBox.get_n_children(), 'left');
         this._session = new Soup.Session();
-        this._render();
+        this._shown = false;
+        this._pill.opacity = 0;
+        this._button.visible = false;
+        this._button.container.visible = false;
+        this._line.visible = false;
 
         this._server = new Soup.Server();
         this._server.add_handler('/', (server, message) => this._receive(message));
@@ -53,10 +60,13 @@ export default class GnomeLyricsExtension extends Extension {
         this._session = null;
         this._button.destroy();
         this._button = null;
+        this._pill = null;
         this._cover = null;
         this._track = null;
         this._line = null;
         this._coverId = null;
+        this._trackText = null;
+        this._lineText = null;
         this._state = null;
     }
 
@@ -66,11 +76,60 @@ export default class GnomeLyricsExtension extends Extension {
         return label;
     }
 
+    _swap(actor, apply) {
+        actor.ease({
+            opacity: 0,
+            translation_y: -SHIFT,
+            duration: FADE_OUT,
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onComplete: () => {
+                const width = actor.width;
+                apply();
+                actor.set_width(-1);
+                const [, target] = actor.get_preferred_width(-1);
+                actor.set_width(width);
+                actor.translation_y = SHIFT;
+                actor.ease({
+                    opacity: 255,
+                    translation_y: 0,
+                    width: target,
+                    duration: FADE_IN,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    onComplete: () => actor.set_width(-1),
+                });
+            },
+        });
+    }
+
+    _setShown(shown) {
+        if (shown === this._shown)
+            return;
+
+        this._shown = shown;
+        if (shown) {
+            this._button.visible = true;
+            this._button.container.visible = true;
+            this._pill.translation_x = -SHIFT * 3;
+        }
+
+        this._pill.ease({
+            opacity: shown ? 255 : 0,
+            translation_x: shown ? 0 : -SHIFT * 3,
+            duration: FADE_IN,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            onComplete: () => {
+                this._button.visible = shown;
+                this._button.container.visible = shown;
+            },
+        });
+    }
+
     async _showCover(id) {
         if (id === this._coverId)
             return;
 
         this._coverId = id;
+        this._cover.remove_all_transitions();
         this._cover.style = null;
         if (!/^[0-9a-f]+$/.test(id))
             return;
@@ -96,8 +155,19 @@ export default class GnomeLyricsExtension extends Extension {
             return;
         }
 
-        if (session === this._session && id === this._coverId)
-            this._cover.style = `background-image: url("${GLib.filename_to_uri(path, null)}");`;
+        if (session !== this._session || id !== this._coverId)
+            return;
+
+        this._cover.style = `background-image: url("${GLib.filename_to_uri(path, null)}");`;
+        this._cover.set_pivot_point(0.5, 0.5);
+        this._cover.set({opacity: 0, scale_x: 0.5, scale_y: 0.5});
+        this._cover.ease({
+            opacity: 255,
+            scale_x: 1,
+            scale_y: 1,
+            duration: FADE_IN,
+            mode: Clutter.AnimationMode.EASE_OUT_BACK,
+        });
     }
 
     _receive(message) {
@@ -126,23 +196,38 @@ export default class GnomeLyricsExtension extends Extension {
         this._clearTimer('_lineTimer');
 
         const state = this._state;
-        const visible = Boolean(state?.playing);
-        this._button.visible = visible;
-        this._button.container.visible = visible;
-        if (!visible)
+        this._setShown(Boolean(state?.playing));
+        if (!state?.playing)
             return;
 
-        this._track.text = [state.title, state.artist].filter(Boolean).join(' · ');
+        const track = [state.title, state.artist].filter(Boolean).join(' · ');
+        if (track !== this._trackText) {
+            this._trackText = track;
+            this._swap(this._track, () => (this._track.text = this._trackText));
+        }
         this._showCover(state.cover);
-        this._line.visible = state.lines.length > 0;
-        if (!this._line.visible)
+
+        if (!state.lines.length) {
+            this._line.remove_all_transitions();
+            this._line.visible = false;
+            this._lineText = null;
             return;
+        }
 
         const elapsed = (GLib.get_monotonic_time() - this._receivedAt) / 1000;
-        const position = state.position + elapsed * state.speed;
+        const position = state.position + elapsed * state.speed + FADE_OUT;
         const next = state.lines.findIndex(([start]) => start > position);
         const current = state.lines[(next < 0 ? state.lines.length : next) - 1];
-        this._line.text = current?.[1] || '♪';
+        const line = current?.[1] || '♪';
+
+        if (!this._line.visible) {
+            this._line.set({visible: true, opacity: 0, width: 0});
+            this._lineText = null;
+        }
+        if (line !== this._lineText) {
+            this._lineText = line;
+            this._swap(this._line, () => (this._line.text = this._lineText));
+        }
 
         if (next < 0)
             return;

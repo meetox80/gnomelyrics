@@ -1,6 +1,6 @@
 # gnomelyrics
 
-Synced lyrics from the Spotify web player on the left side of the GNOME top bar.
+The song playing in the Spotify web player, with its cover and synced lyrics, on the left side of the GNOME top bar.
 
 ## Install
 
@@ -8,7 +8,7 @@ Synced lyrics from the Spotify web player on the left side of the GNOME top bar.
 2. Open `chrome://extensions`, enable Developer mode, choose Load unpacked and pick the `chromium` folder.
 3. Restart the Spotify web app and play something.
 
-The line is shown while a track with synced lyrics is playing.
+The pill is shown while a song is playing. Lyrics appear when the song has synced ones.
 
 ## How it works
 

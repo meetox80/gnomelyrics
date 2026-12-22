@@ -1,3 +1,22 @@
+.gnomelyrics-pill {
+    background-color: rgba(255, 255, 255, 0.14);
+    border-radius: 99px;
+    padding: 2px 12px 2px 3px;
+    spacing: 8px;
+}
+
+.gnomelyrics-cover {
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    background-size: cover;
+}
+
+.gnomelyrics-track {
+    max-width: 16em;
+    color: rgba(255, 255, 255, 0.65);
+}
+
 .gnomelyrics-line {
-    max-width: 36em;
+    max-width: 30em;
 }

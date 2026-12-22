@@ -76,8 +76,13 @@
     const playing = !state.isPaused && !state.isBuffering;
     const speed = state.speed || 1;
     const elapsed = playing ? (Date.now() - state.timestamp) * speed : 0;
+    const {name, artists, images} = state.item;
+    const image = images?.find(({label}) => label === 'small') ?? images?.[0];
 
     return {
+      title: name,
+      artist: artists?.map(artist => artist.name).join(', ') ?? '',
+      cover: image?.url.split(/[:/]/).pop() ?? '',
       playing,
       speed,
       position: state.positionAsOfTimestamp + elapsed,

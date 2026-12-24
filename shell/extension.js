@@ -25,7 +25,15 @@ export default class GnomeLyricsExtension extends Extension {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._track = this._createLabel('gnomelyrics-track');
-        this._line = this._createLabel('gnomelyrics-line');
+        this._words = this._createLabel('gnomelyrics-line');
+        this._note = new St.Icon({
+            icon_name: 'audio-x-generic-symbolic',
+            style_class: 'gnomelyrics-note',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._line = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
+        this._line.add_child(this._words);
+        this._line.add_child(this._note);
 
         this._pill = new St.BoxLayout({
             style_class: 'gnomelyrics-pill',
@@ -64,6 +72,8 @@ export default class GnomeLyricsExtension extends Extension {
         this._cover = null;
         this._track = null;
         this._line = null;
+        this._words = null;
+        this._note = null;
         this._coverId = null;
         this._trackText = null;
         this._lineText = null;
@@ -218,7 +228,7 @@ export default class GnomeLyricsExtension extends Extension {
         const position = state.position + elapsed * state.speed + FADE_OUT;
         const next = state.lines.findIndex(([start]) => start > position);
         const current = state.lines[(next < 0 ? state.lines.length : next) - 1];
-        const line = current?.[1] || '♪';
+        const line = current?.[1].replace('♪', '').trim() ?? '';
 
         if (!this._line.visible) {
             this._line.set({visible: true, opacity: 0, width: 0});
@@ -226,7 +236,11 @@ export default class GnomeLyricsExtension extends Extension {
         }
         if (line !== this._lineText) {
             this._lineText = line;
-            this._swap(this._line, () => (this._line.text = this._lineText));
+            this._swap(this._line, () => {
+                this._words.text = this._lineText;
+                this._words.visible = Boolean(this._lineText);
+                this._note.visible = !this._lineText;
+            });
         }
 
         if (next < 0)

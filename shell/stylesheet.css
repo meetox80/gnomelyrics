@@ -20,3 +20,7 @@
 .gnomelyrics-line {
     max-width: 30em;
 }
+
+.gnomelyrics-note {
+    icon-size: 14px;
+}

@@ -77,6 +77,7 @@ export default class GnomeLyricsExtension extends Extension {
         this._coverId = null;
         this._trackText = null;
         this._lineText = null;
+        this._lyrics = null;
         this._state = null;
     }
 
@@ -109,6 +110,15 @@ export default class GnomeLyricsExtension extends Extension {
                 });
             },
         });
+    }
+
+    _reserveLineWidth(texts) {
+        const widest = Math.max(...texts.map(text => {
+            this._words.text = text;
+            return this._words.get_preferred_width(-1)[1];
+        }));
+        const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
+        this._line.style = `min-width: ${Math.ceil(widest / scaleFactor)}px;`;
     }
 
     _setShown(shown) {
@@ -228,15 +238,21 @@ export default class GnomeLyricsExtension extends Extension {
         const position = state.position + elapsed * state.speed + FADE_OUT;
         const next = state.lines.findIndex(([start]) => start > position);
         const current = state.lines[(next < 0 ? state.lines.length : next) - 1];
-        const line = current?.[1].replace('♪', '').trim() ?? '';
+        const clean = text => text.replace('♪', '').trim();
+        const line = clean(current?.[1] ?? '');
+        const texts = state.lines.map(([, text]) => clean(text));
+        const lyrics = texts.join('\n');
 
         if (!this._line.visible) {
             this._line.set({visible: true, opacity: 0, width: 0});
             this._lineText = null;
+            this._lyrics = null;
         }
-        if (line !== this._lineText) {
+        if (line !== this._lineText || lyrics !== this._lyrics) {
             this._lineText = line;
+            this._lyrics = lyrics;
             this._swap(this._line, () => {
+                this._reserveLineWidth(texts);
                 this._words.text = this._lineText;
                 this._words.visible = Boolean(this._lineText);
                 this._note.visible = !this._lineText;
